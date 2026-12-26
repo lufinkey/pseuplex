@@ -1,4 +1,5 @@
 import http from 'http';
+import https from 'https';
 import zlib from 'zlib';
 import express from 'express';
 import expressHttpProxy from 'express-http-proxy';
@@ -358,9 +359,14 @@ export type PlexHttpProxyEvents = {
 	onProxyResponse?: (proxyReq: http.ClientRequest, proxyRes: http.IncomingMessage, userReq: express.Request, userRes: express.Response) => void,
 };
 
+const sharedHttpAgent = new http.Agent({ keepAlive: true });
+const sharedHttpsAgent = new https.Agent({ keepAlive: true });
+
 export const plexHttpProxy = (serverURL: string, options: PlexProxyOptions, events?: PlexHttpProxyEvents) => {
+	const isHttpsTarget = /^(https|wss):/i.test(serverURL);
 	const plexGeneralProxy = httpProxy.createProxyServer({
 		target: serverURL,
+		agent: isHttpsTarget ? sharedHttpsAgent : sharedHttpAgent,
 		ws: true,
 		xfwd: false, // we'll set this later
 		preserveHeaderKeyCase: true,
