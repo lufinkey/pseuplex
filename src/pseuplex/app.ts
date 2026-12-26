@@ -356,20 +356,25 @@ export class PseuplexApp {
 		const plexServerHostGetter = (req: express.Request) => {
 			return this.plexServerHostForRequest(req);
 		};
-		const plexGeneralProxy = plexHttpProxy(this.plexServerHost, plexProxyOpts);
-		plexGeneralProxy.on('error', (error) => {
+		const onProxyError = (error: Error, _req: http.IncomingMessage, res: http.ServerResponse | stream.Duplex) => {
 			console.error();
 			console.error(`Got proxy error:`);
 			console.error(error);
-		});
+			if(res instanceof http.ServerResponse) {
+				if(!res.headersSent) {
+					res.writeHead(502);
+				}
+				if(!res.writableEnded) {
+					res.end();
+				}
+			}
+		};
+		const plexGeneralProxy = plexHttpProxy(this.plexServerHost, plexProxyOpts);
+		plexGeneralProxy.on('error', onProxyError);
 		let plexGeneralProxySecure: HttpProxyServer;
 		if(plexServerHostSecureIsDifferent) {
 			plexGeneralProxySecure = plexHttpProxy(this.plexServerHostSecure, plexProxyOpts);
-			plexGeneralProxySecure.on('error', (error) => {
-				console.error();
-				console.error(`Got proxy error:`);
-				console.error(error);
-			});
+			plexGeneralProxySecure.on('error', onProxyError);
 		} else {
 			plexGeneralProxySecure = plexGeneralProxy;
 		}
@@ -1273,21 +1278,13 @@ export class PseuplexApp {
 		const plexSSEProxy = plexHttpProxy(this.plexServerHost, plexProxyOpts, {
 			onProxyResponse: onPlexSSEProxyResponse,
 		});
-		plexSSEProxy.on('error', (error) => {
-			console.error();
-			console.error(`Got proxy error:`);
-			console.error(error);
-		});
+		plexSSEProxy.on('error', onProxyError);
 		let plexSSEProxySecure: HttpProxyServer;
 		if(plexServerHostSecureIsDifferent) {
 			plexSSEProxySecure = plexHttpProxy(this.plexServerHostSecure, plexProxyOpts, {
 				onProxyResponse: onPlexSSEProxyResponse,
 			});
-			plexSSEProxySecure.on('error', (error) => {
-				console.error();
-				console.error(`Got proxy error:`);
-				console.error(error);
-			});
+			plexSSEProxySecure.on('error', onProxyError);
 		} else {
 			plexSSEProxySecure = plexSSEProxy;
 		}
